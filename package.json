@@ -1,7 +1,12 @@
 {
   "name": "ab-api",
   "version": "0.0.2",
+  "type": "module",
+  "main": "index.ts",
   "dependencies": {
     "form-data": "4.0.*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
   }
 }

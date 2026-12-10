@@ -1,50 +1,29 @@
-'use strict';
+import http from "node:http";
+import https from "node:https";
+import FormData from "form-data";
 
-const 
-    http = require('http'),
-    https = require('https'),
-    net = require('net'),
-    url = require('url'),
- 
-    js0 = require('js0'),
+import Result from "./Result.ts";
 
-    Result = require('./Result')
-;
+class abApi_Class {
+    debug: boolean;
+    requestTimeout: number;
 
-
-class abApi_Class
-{
-
-    get FormData() {
-        return require('form-data');
-    }
-
-    get Result() {
-        return Result;
-    }
-
-    constructor()
-    {
+    constructor() {
         this.debug = false;
         this.requestTimeout = 30000;
     }
 
-    json(uri, json, fn, timeout = null) 
-    {
-        js0.args(arguments, 'string', js0.RawObject, 'function', 
-                [ 'int', js0.Null, js0.Default ]);
-
-        var json_string = JSON.stringify(json);
+    json(uri: string, json: Record<string, any>, fn: (result: Result) => void, 
+            timeout: number|null = null): void {
+        let json_string = JSON.stringify(json);
         if (json_string === null)
             throw new Error('Cannot parse json.');
 
         this.post(uri, { json: json_string }, fn, timeout);
     }
 
-    async json_Async(uri, json, timeout = null)
-    {
-        js0.args(arguments, 'string', js0.RawObject, [ 'int', js0.Null, js0.Default ]);
-
+    async json_Async(uri: string, json: Record<string, any>, 
+            timeout: number|null = null): Promise<Result> {
         return new Promise((resolve, reject) => {
             this.json(uri, json, (result) => {
                 resolve(result);
@@ -52,14 +31,11 @@ class abApi_Class
         });
     }
 
-    post(uri, fields, fn, timeout = null)
-    {
-        js0.args(arguments, 'string', js0.RawObject, 'function', 
-                [ 'int', js0.Null, js0.Default ]);
-
+    post(uri: string, fields: Record<string, any>, fn: (result: Result) => void, 
+            timeout: number|null = null): void {
         timeout = timeout === null ? this.requestTimeout : timeout;
 
-        let formData = new this.FormData();
+        let formData = new FormData();
         for (let fieldName in fields)
             formData.append(fieldName, fields[fieldName]);
 
@@ -92,6 +68,7 @@ class abApi_Class
             path: path,
             method: 'POST',
             headers: formData.getHeaders(),
+            rejectUnauthorized: false,
         });
 
         formData.pipe(request);
@@ -102,7 +79,7 @@ class abApi_Class
         });
 
         request.on('response', (response) => {
-            if (response.statusCode >= 200 && response.statusCode < 400) {
+            if (response.statusCode! >= 200 && response.statusCode! < 400) {
                 response.on('data', (data) => {
                     let result = Result.Parse(data.toString(), uri, this.debug);
 
@@ -113,9 +90,11 @@ class abApi_Class
                 });
             } else {
                 if (response.statusCode === 408)
-                    fn(Result.ConnectionError());
+                    fn(Result.Error_Connection("Http Error 408"));
                 else {
                     let result = Result.Error('Http request error.');
+                    if (result.data === null)
+                        result.data = {};
                     result.data.request = request;
                     
                     fn(result);
@@ -123,7 +102,7 @@ class abApi_Class
             }
         });
 
-        // var request = new XMLHttpRequest();
+        // let request = new XMLHttpRequest();
 
         // request.open('POST', uri, true);
         // request.onerror = (evt) => {
@@ -132,7 +111,7 @@ class abApi_Class
         // };
         // request.onload = () => {
         //     if (request.status >= 200 && request.status < 400) {
-        //         var result = Result.Parse(request.responseText, uri, this.debug);
+        //         let result = Result.Parse(request.responseText, uri, this.debug);
 
         //         if (this.debug)
         //             console.log('webABApi', uri, fields, result);
@@ -152,23 +131,22 @@ class abApi_Class
         // request.send(formData);
     }
 
-    setDebug(debug)
-    {
+    setDebug(debug: boolean): void {
         this.debug = debug;
     }
 
-    upload(uri, json, files, fn, timeout = null)
-    {
-        var fields = {};
-        for (var file_name in files) {
-            if (files[file_name] === null) {
-                json[file_name] = null;
+    upload(uri: string, json: Record<string, any>, files: {[fileName: string]: File}, 
+            fn: (result: Result) => void, timeout: number|null = null): void {
+        let fields: {[fieldName: string]: string|File} = {};
+        for (let fileName in files) {
+            if (files[fileName] === null) {
+                json[fileName] = null;
             } else {
-                fields[file_name] = files[file_name];
+                fields[fileName] = files[fileName];
             }
         }
 
-        var json_string = JSON.stringify(json);
+        let json_string = JSON.stringify(json);
         if (json_string === null)
             throw new Error('Cannot parse json.');
         fields.json = json_string;
@@ -176,10 +154,9 @@ class abApi_Class
         this.post(uri, fields, fn, timeout);
     }
 
-    async upload_Async(uri, json, files, timeout = null)
-    {
-        js0.args(arguments, 'string', js0.RawObject, [ 'int', js0.Null, js0.Default ]);
-
+    async upload_Async(uri: string, json: Record<string, any>, 
+            files: {[fileName: string]: File}, timeout: number|null = null): 
+            Promise<Result> {
         return new Promise((resolve, reject) => {
             this.upload(uri, json, files, (result) => {
                 resolve(result);
@@ -188,4 +165,5 @@ class abApi_Class
     }
 
 }
-module.exports = new abApi_Class();
+const abApi = new abApi_Class();
+export default abApi;
